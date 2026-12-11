@@ -14,7 +14,7 @@ const browser = await chromium.launch({args:['--no-sandbox','--disable-dev-shm-u
 const featurePhases = {
   preparation:'preparation', forecast:'forecast', teaching:'stages',
   explain:'explanation', handout:'materials', records:'record',
-  history:'history', pantry:'pantry', 'stock-detail':'stock-detail',
+  history:'history', pantry:'pantry', 'stock-detail':'stock-detail', adapt:'adapt',
 };
 
 function verifyTraffic(variant, requests, buckets) {
@@ -29,6 +29,7 @@ function verifyTraffic(variant, requests, buckets) {
     ['/api/group/morning/stages','stages'],
     ['/api/group/morning/lesson/mix','explanation'],
     ['/api/group/morning/materials','materials'],
+    ['/api/group/morning/adapt','adapt'],
     ['/api/group/morning/record','record'],
     ['/api/group/morning/history','history'],
     ['/api/supply/flour','stock-detail'],
@@ -75,8 +76,21 @@ async function visit(variant) {
     assert.equal(happened.initial.display.viewport, happened.initial.display.content);
     const layout = stability(happened.end.display.layout);
     assert.ok(layout <= .1, '累积布局偏移 ' + layout);
+    assert.equal(happened.end.display.viewport, 390);
+    const adaptScript = happened.requests.filter(row => row.phase === 'adapt' && row.category === 'script');
+    const adaptReply = happened.requests.filter(row => row.phase === 'adapt' && row.category === 'adapt');
+    const adaptBytes = adaptScript.reduce((sum, row) => sum + row.wire, 0);
+    const adaptTotal = adaptBytes + adaptReply.reduce((sum, row) => sum + row.wire, 0);
+    assert.ok(adaptReply.length === 1 && adaptReply[0].status === 200, '改配预估须一次成功');
+    assert.ok(happened.adaptLayout <= .1, '改配会话布局偏移 ' + happened.adaptLayout);
+    if (variant === 'split') {
+      assert.ok(adaptScript.length >= 1, '改配窗口须按需加载脚本');
+      assert.ok(adaptBytes <= 6500, '改配窗口新增脚本 ' + adaptBytes + ' 字节');
+      assert.ok(adaptTotal <= 11500, '改配窗口脚本与响应 ' + adaptTotal + ' 字节');
+    }
     return {
-      outcome:happened.result, buckets, layout,
+      outcome:happened.result, buckets, layout, adapt:{script:adaptBytes,total:adaptTotal,
+        layout:happened.adaptLayout},
       initial:happened.initial, runtime:happened.end.values,
       waterfall:waterfall(happened.requests),
     };

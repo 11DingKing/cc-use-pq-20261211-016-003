@@ -7,6 +7,7 @@ function details(record) {
   const steps=el('ol',{class:'rows'},...record.completed.map(step=>el('li',{},h(3,step.title),
     p(step.explanation),p(step.at,{class:'note'}))));
   return panel(h(2,record.label,{'data-record':record.id}),p(record.menu+' · '+record.count+' 人'),
+    p('适配方案 '+record.variantLabel,{'data-record-variant':record.variant}),
     p('签发工作版 '+record.revision),h(3,'实际领料'),supplies,h(3,'实际演示'),steps,
     actions(el('a',{href:'/api/group/'+record.id+'/record.txt',download:true},'下载课后记录')));
 }

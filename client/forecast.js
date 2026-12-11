@@ -10,7 +10,7 @@ function row(line) {
 }
 
 export async function forecast(host,id,proposal,signal,close) {
-  const params=new URLSearchParams({menu:proposal.menu,count:proposal.count,label:proposal.label});
+  const params=new URLSearchParams({menu:proposal.menu,count:proposal.count,label:proposal.label,variant:proposal.variant??'traditional'});
   const data=await query('forecast/'+id+'?'+params,{signal});
   if(signal.aborted) return;
   const title=h(3,'采用调整后的预估');

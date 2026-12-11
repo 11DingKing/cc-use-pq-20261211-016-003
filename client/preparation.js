@@ -27,16 +27,28 @@ export async function preparation(host,id,menus,events) {
   const menu=el('select',{name:'menu'},...menus.map(item=>option(item.id,item.title)));
   menu.value=plan.menu;
   const count=el('input',{type:'number',name:'count',min:1,max:10,required:true,value:plan.count});
+  const variant=el('input',{type:'hidden',name:'variant',value:plan.variant});
   const label=el('input',{name:'label',maxlength:42,required:true,value:plan.label});
   const status=p(states[state]+' · 工作版 '+revision,{'data-prep-version':revision});
   const suggestions=panel(h(3,'当前备料'),p('人数 '+plan.count),material(plan),shortages(result.shortages));
   const list=panel(h(3,state==='draft'?'本次预计批次':'已经锁定的批次'),amounts(plan,result.allocation));
   const preview=el('div',{'aria-live':'polite'});
   let waiting;
+  const adapt=el('div',{'aria-live':'polite'});
+  async function inspectAdapt() {
+    adapt.textContent='正在预估改配…';
+    try {
+      const {adaptWindow}=await import('./adapt.js');
+      if(!events.signal.aborted) await adaptWindow(adapt,id,{signal:events.signal,submit:events.submit});
+    } catch(error) {
+      if(!events.signal.aborted) adapt.textContent=error.message;
+    }
+  }
   const change=form(values=>events.submit('plan',{
-    menu:values.get('menu'),count:Number(values.get('count')),label:values.get('label'),revision,
+    menu:values.get('menu'),count:Number(values.get('count')),label:values.get('label'),
+    variant:plan.variant,revision,
   }),
-    el('label',{},'小组名称',label),el('label',{},'人数',count),el('label',{},'演示菜单',menu),
+    el('label',{},'小组名称',label),el('label',{},'人数',count),el('label',{},'演示菜单',menu),variant,
     actions(el('button',{type:'submit','data-save':true},'保存准备稿'),
       button('预估调整后用量',()=>inspect(),{'data-forecast':true,class:'alt'})));
   async function inspect() {
@@ -68,7 +80,10 @@ export async function preparation(host,id,menus,events) {
   change.addEventListener('input',dirty);
   const controls=actions(lock);
   if (state==='reserved') controls.append(button('释放备料承诺',()=>events.submit('cancel',{revision}),{class:'alt','data-cancel':true}));
+  const switchDir=plan.variant==='traditional'?'local':'traditional';
+  const switchRow=actions(button(switchDir==='local'?'本土化适配预估':'切回传统方案预估',inspectAdapt,
+    {'data-adapt':switchDir,class:'alt'}),p('当前方案 '+plan.variant,{class:'note'}));
   host.replaceChildren(h(2,plan.label+' · 准备稿',{'data-prep':id}),status,
     ...(available?[panel(h(3,'调整准备稿'),change)]:[]),suggestions,list,preview,
-    ...(available?[controls]:[]));
+    ...(available?[controls,switchRow]:[]),adapt);
 }

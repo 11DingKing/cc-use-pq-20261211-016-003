@@ -6,7 +6,7 @@ function tally(items, target) {
 }
 
 // All totals derive from the current work revision, including its exact allocation.
-export function teachingSummary(work) {
+function summary(work) {
   const steps = stageStatus(work);
   const materials = materialStatus(work);
   const completed = steps.filter(step => step.done);
@@ -32,4 +32,8 @@ export function teachingSummary(work) {
       prerequisite: step.waitingFor.map(id => steps.find(item => item.id === id).title),
     })),
   };
+}
+
+export function teachingSummary(work) {
+  return summary(work);
 }

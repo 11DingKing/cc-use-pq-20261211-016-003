@@ -15,14 +15,15 @@ export function stageStatus(work) {
 
 export function handout(work, lot, at) {
   demand(['reserved','teaching'].includes(work.state),'inactive','小组尚未锁定备料或已结课');
-  const allocation = issue(work,lot);
+  const {allocation,grams} = issue(work,lot);
   return {...work,state:'teaching',allocation,revision:work.revision+1,
-    history:[...work.history,{kind:'issue',lot,at}]};
+    history:[...work.history,{kind:'issue',lot,grams,at}]};
 }
 
 export function demonstrated(work,id,at) {
-  lesson(work.plan.menu,id);
+  lesson(work.plan.menu,id,work.plan.variant);
   const row = stageStatus(work).find(item => item.id === id);
+  demand(row,'missing_step','没有这个示范环节',404);
   demand(row.allowed,'not_ready','请先领取本环节食材并完成前置环节',409,
     {missing:row.missing,before:row.waitingFor,done:Boolean(row.done)});
   return {...work,state:'teaching',revision:work.revision+1,
@@ -32,7 +33,9 @@ export function demonstrated(work,id,at) {
 export function finish(work,at) {
   demand(work.state === 'teaching','inactive','只有已开展的工坊可结课');
   demand(Object.keys(work.done).length === work.plan.steps.length,'steps_incomplete','所有演示完成才能签发');
-  demand(materialStatus(work).every(row => row.ready),'materials_incomplete','还有食材未领取');
+  demand(materialStatus(work).every(row => row.ready),'materials_incomplete','还有食材未领取',409,
+    {outstanding:materialStatus(work).filter(row => !row.ready)
+      .map(row => ({food:row.food,name:row.name,grams:row.grams - row.issued}))});
   const record = {
     id:work.id,plan:work.plan,allocation:work.allocation,done:work.done,at,
     revision:work.revision+1,history:[...work.history,{kind:'finish',at}],

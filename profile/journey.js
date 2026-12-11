@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
+import {stability} from './trace.js';
 
 export async function walk(page, logger, origin, model) {
   const select = selector => page.locator(selector);
@@ -93,14 +94,33 @@ export async function walk(page, logger, origin, model) {
   await operation('[data-step="mix"]', 6);
   assert.equal(await select('[data-step="fold"]').isDisabled(), true);
   await view('materials', '[data-materials]');
-  await operation('[data-issue="G-A"]', 7);
-  await operation('[data-issue="O-A"]', 8);
+  await operation('[data-issue="O-A"]', 7);
   await view('teaching', '[data-teaching]');
-  await operation('[data-step="fold"]', 9);
-  await operation('[data-step="tell"]', 10);
+  logger.boundary('adapt');
+  await click('[data-adapt="local"]');
+  await see('[data-adapt-window="local"]');
+  await see('[data-adapt-ready="true"]');
+  const adaptText = await select('[data-adapt-window]').textContent();
+  assert.ok(adaptText.includes('豆腐') && adaptText.includes('植物油'));
+  const shiftMark = (await page.evaluate(() => window.soundMetrics.layout.length));
+  await operation('[data-adapt-confirm="local"]', 8);
+  assert.equal(model.group('morning').plan.variant, 'local');
+  assert.deepEqual(model.group('morning').allocation.filter(item => item.food === 'oil')
+    .map(item => [item.lot, item.grams, item.issued]), [['O-A', 36, 20]]);
+  assert.equal(model.group('morning').allocation.some(item => item.food === 'greens'), false);
+  await view('materials', '[data-materials]');
+  await operation('[data-issue="T-A"]', 9);
+  await operation('[data-issue="O-A"]', 10);
+  assert.deepEqual(model.group('morning').allocation.filter(item => item.food === 'oil')
+    .map(item => [item.lot, item.grams, item.issued]), [['O-A', 36, 36]]);
+  await view('teaching', '[data-teaching]');
+  await operation('[data-step="drain"]', 11);
+  await operation('[data-step="fold"]', 12);
+  await operation('[data-step="tell"]', 13);
   logger.boundary('record');
-  await operation('[data-finish]', 11);
+  await operation('[data-finish]', 14);
   await see('[data-record="morning"]');
+  await page.getByText('适配方案 豆香油润馅适配方案').waitFor();
   const [download] = await Promise.all([
     page.waitForEvent('download'),
     page.getByRole('link', {name:'下载课后记录'}).click(),
@@ -108,10 +128,16 @@ export async function walk(page, logger, origin, model) {
   const slip = await readFile(await download.path(), 'utf8');
   assert.ok(slip.includes('F-A · 280 g'));
   assert.ok(slip.includes('F-B · 40 g'));
-  assert.ok(slip.includes('讲解呈现'));
+  assert.ok(slip.includes('T-A · 140 g'));
+  assert.ok(slip.includes('O-A · 36 g'));
+  assert.ok(slip.includes('豆香油润馅适配方案'));
+  assert.ok(slip.includes('控水准备'));
+  assert.ok(slip.includes('Press the tofu to drain excess water'));
 
   await view('history', '[data-history]', 'history');
   await page.getByText('领料 面粉 · 280 g').waitFor();
+  await page.getByText('改为豆香油润馅适配方案').waitFor();
+  await page.getByText('领料 植物油 · 16 g').waitFor();
   logger.boundary('pantry');
   await click('#pantry');
   await see('[data-pantry]');
@@ -127,10 +153,13 @@ export async function walk(page, logger, origin, model) {
   await see('[data-record="morning"]');
   await page.waitForLoadState('networkidle');
   const end = await logger.metrics();
+  const session = stability(end.display.layout.filter((_, index) => index >= shiftMark));
+  assert.ok(session <= .1, '改配会话布局偏移 ' + session);
   return {
     requests: logger.rows(),
     initial,
     end,
+    adaptLayout: session,
     result: {
       group: model.group('morning'),
       record: model.record('morning'),

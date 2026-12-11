@@ -6,6 +6,7 @@ import {forecast,remaining,foodDemand} from '../ingredients/forecast.js';
 import {stageStatus,handout,demonstrated,finish} from '../workshop/progress.js';
 import {detail,overview,printable,actionLog} from '../workshop/records.js';
 import {teachingSummary} from '../workshop/summary.js';
+import {switchState,switchPreview,switchTo} from '../workshop/switch.js';
 
 const decode = row => row && JSON.parse(row.value);
 function canonical(value) {
@@ -44,12 +45,13 @@ export function counter(path,clock=()=>new Date()) {
   function group(id) {
     const result = decode(read.get(id));
     demand(result,'missing_group','找不到这个工坊小组',404);
+    if (result.plan && !result.plan.variant) result.plan.variant = 'traditional';
     return result;
   }
   function list() {
     return {menus:menuList(),groups:works().map(work => ({
-      id:work.id,label:work.plan.label,menu:recipe(work.plan.menu).title,
-      count:work.plan.count,state:work.state,revision:work.revision,
+      id:work.id,label:work.plan.label,menu:recipe(work.plan.menu,work.plan.variant).title,
+      count:work.plan.count,state:work.state,revision:work.revision,variant:work.plan.variant,
     }))};
   }
   function preview(id,input=null) {
@@ -79,13 +81,16 @@ export function counter(path,clock=()=>new Date()) {
         demand(['draft','reserved'].includes(work.state),'inactive','已经发料的小组不能改变准备稿');
         if (action==='cancel') demand(work.state==='reserved','not_reserved','没有可取消的准备承诺');
         if (action==='reserve') demand(work.state==='draft','already_reserved','已经锁定备料');
-        const plan = action === 'plan' ? groupPlan(input) : work.plan;
+        const plan = action === 'plan'
+          ? groupPlan({...input,variant:input.variant ?? work.plan.variant}) : work.plan;
         const state = action === 'cancel' ? 'draft' : action === 'reserve' || work.state === 'reserved' ? 'reserved' : 'draft';
-        const allocation = state === 'reserved' ? reserve(plan,works(),id) : [];
+        const allocation = state === 'reserved'
+          ? reserve(plan,works(),id,action === 'plan' && work.state === 'reserved' ? work : null) : [];
         next = {...work,revision:work.revision+1,plan,state,allocation,
           history:[...work.history,{kind:action,at}]};
       } else if (action === 'issue') next = handout(work,input.lot,at);
       else if (action === 'step') next = demonstrated(work,input.step,at);
+      else if (action === 'switch') next = switchTo(work,input.variant,at,works());
       else {
         demand(action==='finish','unknown_action','未知操作',404);
         next = finish(work,at);
@@ -106,12 +111,21 @@ export function counter(path,clock=()=>new Date()) {
     supply:()=>remaining(works()),
     stockDetail:food=>({lots:inventory(works()).filter(row=>row.food===food),demand:foodDemand(works(),food)}),
     forecast:(id,proposal)=>forecast(group(id),proposal,works()),
-    materials:id=>({id,state:group(id).state,revision:group(id).revision,rows:materialStatus(group(id))}),
     stages:id=>{
       const work=group(id);
-      return {id,state:work.state,revision:work.revision,steps:stageStatus(work),summary:teachingSummary(work)};
+      return {id,state:work.state,revision:work.revision,steps:stageStatus(work),summary:teachingSummary(work),
+        variant:work.plan.variant,adapt:switchState(work)};
     },
-    explanation:(id,step)=>lesson(group(id).plan.menu,step),
+    materials:id=>{
+      const work=group(id);
+      return {id,state:work.state,revision:work.revision,rows:materialStatus(work),
+        variant:work.plan.variant,adapt:switchState(work)};
+    },
+    adapt:(id,preview)=>preview === undefined ? switchState(group(id)) : switchPreview(group(id),works()),
+    explanation:(id,step)=>{
+      const work=group(id);
+      return lesson(work.plan.menu,step,work.plan.variant);
+    },
     history:id=>actionLog(group(id)),
     records:()=>works().filter(work=>work.record).map(work=>overview(work.record)),
     record:id=>detail(group(id).record),

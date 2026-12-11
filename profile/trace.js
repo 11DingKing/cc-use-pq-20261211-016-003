@@ -10,6 +10,7 @@ export function kind(path) {
   if (path.endsWith('/preview') || path.startsWith('/api/forecast/')) return 'plan';
   if (path.endsWith('/materials')) return 'supply';
   if (path.endsWith('/stages')) return 'stages';
+  if (path.endsWith('/adapt')) return 'adapt';
   if (path.includes('/lesson/')) return 'lesson';
   if (path.endsWith('/record')) return 'record';
   if (path.endsWith('.js')) return 'script';

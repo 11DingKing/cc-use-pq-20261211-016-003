@@ -38,15 +38,17 @@ function lookup(model,url) {
   if(forecast) return model.forecast(forecast[1],{
     label:url.searchParams.get('label'),menu:url.searchParams.get('menu'),
     count:Number(url.searchParams.get('count')),
+    variant:url.searchParams.get('variant') ?? 'traditional',
   });
   if (path==='/api/groups') return model.list();
   if (path==='/api/supply') return model.supply();
   if (path==='/api/records') return model.records();
-  const matches=path.match(/^\/api\/group\/([a-z]+)(?:\/(preview|materials|stages|history|record|lesson)(?:\/([a-z]+))?)?$/u);
+  const matches=path.match(/^\/api\/group\/([a-z]+)(?:\/(preview|materials|stages|history|record|lesson|adapt)(?:\/([a-z]+))?)?$/u);
   demand(matches,'missing','没有该查询入口',404);
   const [,id,view,step]=matches;
   demand(Boolean(step)===(view==='lesson'),'missing','需指定演示环节',404);
   if (view==='lesson') return model.explanation(id,step);
+  if (view==='adapt') return model.adapt(id,url.searchParams.has('preview'));
   if (view) return model[view](id);
   const {record,history,...work}=model.group(id);
   return work;
@@ -60,7 +62,7 @@ export function serve(model,assets) {
       const url=new URL(request.url,'http://localhost');
       const path=url.pathname;
       if (request.method==='POST') {
-        const match=path.match(/^\/api\/group\/([a-z]+)\/(plan|cancel|reserve|issue|step|finish)$/u);
+        const match=path.match(/^\/api\/group\/([a-z]+)\/(plan|cancel|reserve|issue|step|finish|switch)$/u);
         demand(match,'missing','没有该办理入口',404);
         const result=model.submit(match[1],match[2],request.headers['x-operation'],await receive(request));
         return json(response,result.reused?200:201,result);

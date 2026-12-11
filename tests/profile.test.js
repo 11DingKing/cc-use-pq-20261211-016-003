@@ -36,6 +36,12 @@ test('both generated bundles have real source mapping, deterministic digests and
   const initial=manifest.split.filter(file=>comparison.split.urls.includes(file.url));
   assert.ok(initial.every(file=>!file.sources.includes('client/records.js')));
   assert.ok(initial.every(file=>!file.sources.includes('client/forecast.js')));
+  assert.ok(initial.every(file=>!file.sources.includes('client/adapt.js')));
+  assert.ok(comparison.split.bytes<7800);
+  assert.ok(comparison.split.bytes<comparison.single.bytes*.7);
+  const adapt=manifest.split.find(file=>file.sources.includes('client/adapt.js'));
+  assert.ok(adapt.url.startsWith('chunks/'));
+  assert.ok(adapt.bytes<=6500,'改配窗口脚本 '+adapt.bytes+' 字节');
   const next=await bundle(directory);
   assert.deepEqual(next,manifest);
 });
@@ -62,6 +68,7 @@ test('traffic aggregation retains unsuccessful requests and correct phase counte
   assert.equal(kind('/api/forecast/morning'),'plan');
   assert.equal(kind('/api/group/morning/materials'),'supply');
   assert.equal(kind('/api/group/morning/stages'),'stages');
+  assert.equal(kind('/api/group/morning/adapt'),'adapt');
   assert.equal(kind('/api/group/morning/lesson/mix'),'lesson');
   assert.equal(kind('/api/group/morning/record'),'record');
   assert.equal(kind('/chunks/records.js'),'script');

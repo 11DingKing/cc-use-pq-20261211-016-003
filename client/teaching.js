@@ -31,6 +31,20 @@ export async function teaching(host,id,events) {
       if (!signal.aborted) detail.textContent=error.message;
     }
   }
+  const adapt=el('div',{'aria-live':'polite'});
+  let adapting;
+  async function adaptEstimate() {
+    adapting?.abort();
+    adapting=new AbortController();
+    const signal=AbortSignal.any([events.signal,adapting.signal]);
+    adapt.textContent='正在预估改配…';
+    try {
+      const {adaptWindow}=await import('./adapt.js');
+      if(!signal.aborted) await adaptWindow(adapt,id,{signal,submit:events.submit});
+    } catch(error) {
+      if(!signal.aborted) adapt.textContent=error.message;
+    }
+  }
   const complete=data.steps.every(step=>step.done);
   const cardList=data.steps.map(step=>panel(h(3,step.title),
     p(why(step),{'data-step-status':step.id}),
@@ -39,7 +53,13 @@ export async function teaching(host,id,events) {
     actions(button('查看讲解',()=>inspect(step.id),{class:'alt','data-lesson':step.id}),
       button('确认演示完成',()=>events.submit('step',{step:step.id,revision:data.revision}),
         {disabled:!step.allowed,'data-step':step.id}))));
-  host.replaceChildren(h(2,'演示环节',{'data-teaching':id}),summaryCard(data.summary),...cardList,detail,
+  const variantNote=data.variant==='local'?p('本土化适配方案',{'data-variant':data.variant}):'';
+  const switchRow=data.adapt&&data.adapt.target?actions(button(
+    data.adapt.target==='local'?'本土化适配预估':'切回传统方案预估',adaptEstimate,
+    {'data-adapt':data.adapt.allowed?data.adapt.target:'',class:'alt',disabled:!data.adapt.allowed}),
+    p(data.adapt?.reason??'当前方案 '+data.variant,{class:'note'})):'';
+  host.replaceChildren(h(2,'演示环节',{'data-teaching':id}),summaryCard(data.summary),variantNote,switchRow,
+    ...cardList,adapt,detail,
     actions(button('签发课后记录',()=>events.submit('finish',{revision:data.revision}),
       {'data-finish':true,disabled:!complete||data.state==='finished'})));
 }

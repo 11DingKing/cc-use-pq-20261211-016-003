@@ -16,6 +16,8 @@ function compare(single, split) {
   const metrics = [
     ['首页脚本传输字节', first.wire, second.wire],
     ['首页 API 请求数', cells(single.buckets,'entry','api').count, cells(split.buckets,'entry','api').count],
+    ['改配窗口脚本字节',single.adapt.script,split.adapt.script],
+    ['改配窗口脚本加接口字节',single.adapt.total,split.adapt.total],
     ['首次内容绘制 ms',single.initial.display.paint['first-contentful-paint'],split.initial.display.paint['first-contentful-paint']],
     ['全流程脚本执行 ms',single.runtime.ScriptDuration*1000,split.runtime.ScriptDuration*1000],
     ['全流程任务执行 ms',single.runtime.TaskDuration*1000,split.runtime.TaskDuration*1000],
@@ -63,6 +65,9 @@ export function markdown(report) {
     ...compare(single,split),
     '',
     '布局偏移累计最大会话窗：整包 '+single.layout.toFixed(4)+'，拆包 '+split.layout.toFixed(4)+'。',
+    '改配窗口实测：整包脚本 '+single.adapt.script+' 字节、脚本加接口 '+single.adapt.total+
+      ' 字节、会话布局偏移 '+single.adapt.layout.toFixed(4)+'；拆包脚本 '+split.adapt.script+
+      ' 字节、脚本加接口 '+split.adapt.total+' 字节、会话布局偏移 '+split.adapt.layout.toFixed(4)+'。',
     '单次时序受机器调度影响；字节和阶段请求更适合比较稳定的构建边界。',
     '',
   ];
@@ -72,7 +77,9 @@ export function markdown(report) {
       '### 请求时间线','',...trafficTable(variant),'');
   }
   lines.push('## 实际业务核对','','课后记录工作版 '+split.outcome.record.revision+'。',
-    '领料响应中断后通过原操作号确认。两个构建的完成记录、库存和竞争组状态一致。','');
+    '领料响应中断后通过原操作号确认。两个构建的完成记录、库存和竞争组状态一致。',
+    '两个构建都在首步发料后改为'+split.outcome.record.variantLabel+'，重叠的植物油按批次补差，',
+    '课后记录与下载文本包含新增环节、双语讲解和实际实发克数。','');
   return lines.join('\n');
 }
 
